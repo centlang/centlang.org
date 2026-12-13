@@ -24,6 +24,9 @@ NANOID_LENGTH = 6
 NANOID_ALPHABET = string.ascii_letters + string.digits + "_-"
 NANOID_FS_SPLIT = 2
 
+OUTPUT_LIMIT_KB = 256
+OUTPUT_CHUNK_KB = 64
+
 SNIPPET_LIMIT_KB = 32
 SNIPPETS_DIR = "snippets"
 
@@ -47,6 +50,20 @@ class RunRequest(BaseModel):
     code: str
     mode: str
     token: str
+
+async def read_upto(stream: asyncio.StreamReader, limit: int) -> bytes:
+    head = bytearray()
+
+    while True:
+        chunk = await stream.read(OUTPUT_CHUNK_KB * 1024)
+
+        if not chunk:
+            break
+
+        if len(head) < limit:
+            head += chunk[:limit-len(head)]
+
+    return bytes(head)
 
 async def run_code(request: RunRequest) -> dict:
     tmp_dir = tempfile.mkdtemp()
@@ -94,8 +111,13 @@ async def run_code(request: RunRequest) -> dict:
         )
 
         try:
-            stdout, stderr = await asyncio.wait_for(
-                process.communicate(), timeout=TIMEOUT_SECONDS
+            stdout, stderr, _ = await asyncio.wait_for(
+                asyncio.gather(
+                    read_upto(process.stdout, OUTPUT_LIMIT_KB * 1024),
+                    read_upto(process.stderr, OUTPUT_LIMIT_KB * 1024),
+                    process.wait(),
+                ),
+                timeout=TIMEOUT_SECONDS
             )
         except asyncio.TimeoutError:
             process.terminate()
@@ -105,8 +127,8 @@ async def run_code(request: RunRequest) -> dict:
             )
 
         return {
-            "stdout": stdout.decode(),
-            "stderr": stderr.decode(),
+            "stdout": stdout.decode(errors="replace"),
+            "stderr": stderr.decode(errors="replace"),
             "exit": process.returncode,
         }
     finally:
