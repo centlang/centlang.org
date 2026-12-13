@@ -30,6 +30,8 @@ OUTPUT_LIMIT_KB = 256
 OUTPUT_CHUNK_KB = 64
 
 SNIPPET_LIMIT_KB = 32
+SNIPPET_BLOCK_KB = 4
+SNIPPET_DAILY_MB = 1
 SNIPPETS_DIR = "snippets"
 
 CF_TURNSTILE_KEY = os.getenv("CF_TURNSTILE_KEY")
@@ -197,9 +199,18 @@ def get_snippet_path(nanoid: str) -> str:
 class SnippetCreate(BaseModel):
     code: str
 
+def snippet_cost(request: Request) -> int:
+    value = request.headers.get("content-length")
+
+    try:
+        block = SNIPPET_BLOCK_KB * 1024
+        return max(block, (int(value) + block - 1) // block * block)
+    except:
+        return SNIPPET_LIMIT_KB * 1024
+
 @app.post("/s")
-@limiter.limit("10/10seconds")
-@limiter.limit("100/40minutes")
+@limiter.limit("10/minute")
+@limiter.limit(f"{SNIPPET_DAILY_MB * 1024 * 1024}/day", cost=snippet_cost)
 async def snippets_post(request: Request, data: SnippetCreate) -> dict:
     if len(data.code.encode("utf-8")) > SNIPPET_LIMIT_KB * 1024:
         raise HTTPException(
