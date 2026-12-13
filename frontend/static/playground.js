@@ -207,7 +207,7 @@ function ansiToHtml(input) {
         match = ANSI_CSI.exec(input);
     }
 
-    return result + input.substring(lastIndex);
+    return result + escapeHtml(input.substring(lastIndex));
 }
 
 function formatError(response, result) {
