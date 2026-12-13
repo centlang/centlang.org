@@ -18,7 +18,9 @@ from slowapi.errors import RateLimitExceeded
 from httpx import AsyncClient
 
 TIMEOUT_SECONDS = 5
+
 CONTAINER_LIMIT_MB = 256
+CONTAINER_PREFIX = "centc-run"
 
 NANOID_LENGTH = 6
 NANOID_ALPHABET = string.ascii_letters + string.digits + "_-"
@@ -65,6 +67,18 @@ async def read_upto(stream: asyncio.StreamReader, limit: int) -> bytes:
 
     return bytes(head)
 
+async def remove_container(name: str) -> None:
+    try:
+        process = await asyncio.create_subprocess_exec(
+            "docker", "rm", "-f", name,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+    except OSError:
+        return
+
+    await process.wait()
+
 async def run_code(request: RunRequest) -> dict:
     tmp_dir = tempfile.mkdtemp()
     os.chmod(tmp_dir, 0o777)
@@ -89,11 +103,15 @@ async def run_code(request: RunRequest) -> dict:
 
         os.chmod(main_cn, 0o644)
 
+        name = f"{CONTAINER_PREFIX}-{secrets.token_hex(16)}"
+
         process = await asyncio.create_subprocess_exec(
             "docker",
             "run",
             "--rm",
             "--init",
+            "--name",
+            name,
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges:true",
             "--network=none",
@@ -120,11 +138,12 @@ async def run_code(request: RunRequest) -> dict:
                 timeout=TIMEOUT_SECONDS
             )
         except asyncio.TimeoutError:
-            process.terminate()
-
             raise HTTPException(
                 status.HTTP_504_GATEWAY_TIMEOUT, "Time limit exceeded"
             )
+        finally:
+            if process.returncode is None:
+                await remove_container(name)
 
         return {
             "stdout": stdout.decode(errors="replace"),
