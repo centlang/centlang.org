@@ -48,7 +48,7 @@ def get_container_limit() -> int:
         CONTAINER_LIMIT_MB * 1024 * 1024
     )
 
-    return max(1, ram_limit)
+    return max(1, min(ram_limit, os.process_cpu_count() or 1))
 
 semaphore = asyncio.Semaphore(get_container_limit())
 
