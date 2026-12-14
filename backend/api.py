@@ -19,8 +19,11 @@ from httpx import AsyncClient
 
 TIMEOUT_SECONDS = 5
 
-CONTAINER_LIMIT_MB = 256
 CONTAINER_PREFIX = "centc-run"
+
+CONTAINER_LIMIT_MB = 256
+CONTAINER_PIDS = 128
+CONTAINER_CPUS = 1
 
 NANOID_LENGTH = 6
 NANOID_ALPHABET = string.ascii_letters + string.digits + "_-"
@@ -117,7 +120,8 @@ async def run_code(request: RunRequest) -> dict:
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges:true",
             "--network=none",
-            "--cpus=1",
+            f"--cpus={CONTAINER_CPUS}",
+            f"--pids-limit={CONTAINER_PIDS}",
             f"-m={CONTAINER_LIMIT_MB}m",
             f"--memory-swap={CONTAINER_LIMIT_MB}m",
             f"-v={tmp_dir}:/play:rw",
