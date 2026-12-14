@@ -3,7 +3,6 @@ import asyncio
 import secrets
 import tempfile
 import psutil
-import shutil
 import string
 
 from pydantic import BaseModel
@@ -85,8 +84,11 @@ async def remove_container(name: str) -> None:
     await process.wait()
 
 async def run_code(request: RunRequest) -> dict:
-    tmp_dir = tempfile.mkdtemp()
-    os.chmod(tmp_dir, 0o777)
+    with tempfile.NamedTemporaryFile("w", delete=False, suffix=".cn") as file:
+        file.write(request.code)
+        main_cn = file.name
+
+    os.chmod(main_cn, 0o644)
 
     try:
         extra_flags = []
@@ -101,13 +103,6 @@ async def run_code(request: RunRequest) -> dict:
                     status.HTTP_400_BAD_REQUEST, "Invalid compilation mode"
                 )
 
-        main_cn = os.path.join(tmp_dir, "main.cn")
-
-        with open(main_cn, "w") as file:
-            file.write(request.code)
-
-        os.chmod(main_cn, 0o644)
-
         name = f"{CONTAINER_PREFIX}-{secrets.token_hex(16)}"
 
         process = await asyncio.create_subprocess_exec(
@@ -120,15 +115,20 @@ async def run_code(request: RunRequest) -> dict:
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges:true",
             "--network=none",
+            "--read-only",
+            "--tmpfs=/tmp:rw,exec,size=64m",
+            "--workdir=/tmp",
+            f"-v={main_cn}:/play/main.cn:ro",
             f"--cpus={CONTAINER_CPUS}",
             f"--pids-limit={CONTAINER_PIDS}",
             f"-m={CONTAINER_LIMIT_MB}m",
             f"--memory-swap={CONTAINER_LIMIT_MB}m",
-            f"-v={tmp_dir}:/play:rw",
             "centc",
             "--run",
             "--color",
             "/play/main.cn",
+            "-o",
+            "/tmp/main",
             *extra_flags,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -157,7 +157,7 @@ async def run_code(request: RunRequest) -> dict:
             "exit": process.returncode,
         }
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        os.remove(main_cn)
 
 async def verify_turnstile(token: str) -> bool:
     async with AsyncClient() as client:
