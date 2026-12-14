@@ -173,6 +173,7 @@ async def verify_turnstile(token: str) -> bool:
 
 @app.post("/run")
 @limiter.limit("10/10seconds")
+@limiter.limit("800/day")
 async def run_route(request: Request, data: RunRequest) -> dict:
     if not await verify_turnstile(data.token):
         raise HTTPException(
