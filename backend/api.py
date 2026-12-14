@@ -22,7 +22,7 @@ CONTAINER_PREFIX = "centc-run"
 
 CONTAINER_LIMIT_MB = 256
 CONTAINER_PIDS = 128
-CONTAINER_CPUS = 1
+CONTAINER_CPUS = 0.5
 
 NANOID_LENGTH = 6
 NANOID_ALPHABET = string.ascii_letters + string.digits + "_-"
@@ -48,7 +48,9 @@ def get_container_limit() -> int:
         CONTAINER_LIMIT_MB * 1024 * 1024
     )
 
-    return max(1, min(ram_limit, os.process_cpu_count() or 1))
+    cpu_limit = int((os.process_cpu_count() or 1) / CONTAINER_CPUS)
+
+    return max(1, min(ram_limit, cpu_limit))
 
 semaphore = asyncio.Semaphore(get_container_limit())
 
