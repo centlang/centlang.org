@@ -115,6 +115,7 @@ async def run_code(request: RunRequest) -> dict:
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges:true",
             "--network=none",
+            "--log-driver=none",
             "--read-only",
             "--tmpfs=/tmp:rw,exec,size=64m",
             "--workdir=/tmp",
