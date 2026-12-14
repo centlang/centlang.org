@@ -120,6 +120,8 @@ async def run_code(request: RunRequest) -> dict:
             "--network=none",
             "-m",
             f"{CONTAINER_LIMIT_MB}m",
+            "--memory-swap",
+            f"{CONTAINER_LIMIT_MB}m",
             "-v",
             f"{tmp_dir}:/play:rw",
             "centc",
