@@ -114,6 +114,7 @@ async def run_code(request: RunRequest) -> dict:
             "--init",
             "--name",
             name,
+            "--pull=never",
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges:true",
             "--network=none",
