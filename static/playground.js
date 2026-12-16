@@ -46,21 +46,87 @@ editorTextarea.addEventListener("scroll", () => {
     editorPre.scrollLeft = editorTextarea.scrollLeft;
 });
 
+function insertTextAt(start, end, text) {
+    editorTextarea.focus();
+    editorTextarea.setSelectionRange(start, end);
+    document.execCommand("insertText", false, text);
+}
+
 editorTextarea.addEventListener("keydown", function (e) {
-    if (e.key === "Tab") {
-        e.preventDefault();
-
-        const start = this.selectionStart;
-        const end = this.selectionEnd;
-
-        this.value =
-            this.value.substring(0, start) + "    " + this.value.substring(end);
-
-        this.selectionEnd = start + 4;
-        this.selectionStart = this.selectionEnd;
-
-        updateHighlight();
+    if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
     }
+
+    e.preventDefault();
+
+    const value = this.value;
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+
+    if (start === end && !e.shiftKey) {
+        insertTextAt(start, start, "    ");
+        return;
+    }
+
+    let lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
+    let lineEnd = value.indexOf("\n", start === end ? end : end - 1);
+
+    if (lineEnd === -1) {
+        lineEnd = value.length;
+    }
+
+    const original = value.slice(lineStart, lineEnd);
+    const lines = original.split("\n");
+
+    let changed = false;
+
+    const updatedLines = lines.map((line) => {
+        if (!e.shiftKey) {
+            changed = true;
+            return "    " + line;
+        }
+
+        const stripped = line.replace(/^(?: {1,4}|\t)/, "");
+
+        if (stripped !== line) {
+            changed = true;
+        }
+
+        return stripped;
+    });
+
+    if (!changed) {
+        return;
+    }
+
+    const updated = updatedLines.join("\n");
+
+    function mapPosition(pos) {
+        let oldOffset = 0;
+        let newOffset = 0;
+
+        for (let i = 0; i < lines.length; ++i) {
+            const oldLength = lines[i].length;
+            const newLength = updatedLines[i].length;
+
+            if (oldOffset + oldLength >= pos) {
+                const shifted = newLength - oldLength + pos - oldOffset;
+                return newOffset + Math.max(0, shifted);
+            }
+
+            oldOffset += oldLength + 1;
+            newOffset += newLength + 1;
+        }
+
+        return updated.length - original.length + pos;
+    }
+
+    insertTextAt(lineStart, lineEnd, updated);
+
+    const selectionStart = lineStart + mapPosition(start - lineStart);
+    const selectionEnd = lineStart + mapPosition(end - lineStart);
+
+    editorTextarea.setSelectionRange(selectionStart, selectionEnd);
 });
 
 function updateLineNumbers() {
