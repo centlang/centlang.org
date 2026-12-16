@@ -450,8 +450,6 @@ table {
 .editor-textarea {
     width: 100%;
     outline: none;
-    background-color: var(--panel);
-    border: none;
     overflow: auto;
     resize: none;
     white-space: pre;
