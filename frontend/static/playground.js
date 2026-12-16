@@ -52,6 +52,12 @@ function insertTextAt(start, end, text) {
     document.execCommand("insertText", false, text);
 }
 
+function deleteRange(start, end) {
+    editorTextarea.focus();
+    editorTextarea.setSelectionRange(start, end);
+    document.execCommand("delete");
+}
+
 editorTextarea.addEventListener("keydown", function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) {
         return;
@@ -68,10 +74,31 @@ editorTextarea.addEventListener("keydown", function (e) {
         lineEnd = value.length;
     }
 
+    if (e.key === "Backspace" && start === end) {
+        const before = value.slice(lineStart, start);
+
+        if (!/^ +$/.test(before)) {
+            return;
+        }
+
+        let remove = before.length % 4;
+
+        if (remove == 0) {
+            remove = 4;
+        }
+
+        e.preventDefault();
+        deleteRange(start - remove, start);
+
+        return;
+    }
+
+    const original = value.slice(lineStart, lineEnd);
+
     if (e.key === "Enter") {
         e.preventDefault();
 
-        const indent = value.slice(lineStart, lineEnd).match(/^[ \t]*/)[0];
+        const indent = original.match(/^[ \t]*/)[0];
         insertTextAt(start, this.selectionEnd, "\n" + indent);
 
         return;
@@ -88,9 +115,7 @@ editorTextarea.addEventListener("keydown", function (e) {
         return;
     }
 
-    const original = value.slice(lineStart, lineEnd);
     const lines = original.split("\n");
-
     let changed = false;
 
     const updatedLines = lines.map((line) => {
