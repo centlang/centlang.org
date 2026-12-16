@@ -51,11 +51,6 @@ Cent v0.1
 
 ## Windows
 
-<div class="warning">
-    Windows is NOT supported, yet. Bugs WILL happen. Windows version of the
-    compiler is only able to produce object files.
-</div>
-
 ### 1. Download
 
 Download the latest Cent release:
