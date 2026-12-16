@@ -2,6 +2,7 @@
     --bg: #0a0a15;
     --panel: #111122;
     --accent: #51b1ff;
+    --selection: #2a2a46;
     --text: #ffffff;
     --muted: #a2a2a2;
     --muted-border: #222242;
@@ -450,8 +451,6 @@ table {
 .editor-textarea {
     width: 100%;
     outline: none;
-    background-color: var(--panel);
-    border: none;
     overflow: auto;
     resize: none;
     white-space: pre;
@@ -460,6 +459,17 @@ table {
     background-color: transparent;
     z-index: 1;
     caret-color: var(--text);
+}
+
+.editor-textarea::selection {
+    background: var(--selection);
+    color: transparent;
+}
+
+.editor-pre {
+    z-index: 2;
+    background-color: transparent;
+    pointer-events: none;
 }
 
 .error-container {
