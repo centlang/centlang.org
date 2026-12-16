@@ -53,26 +53,39 @@ function insertTextAt(start, end, text) {
 }
 
 editorTextarea.addEventListener("keydown", function (e) {
-    if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) {
         return;
     }
-
-    e.preventDefault();
 
     const value = this.value;
     const start = this.selectionStart;
     const end = this.selectionEnd;
-
-    if (start === end && !e.shiftKey) {
-        insertTextAt(start, start, "    ");
-        return;
-    }
 
     let lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
     let lineEnd = value.indexOf("\n", start === end ? end : end - 1);
 
     if (lineEnd === -1) {
         lineEnd = value.length;
+    }
+
+    if (e.key === "Enter") {
+        e.preventDefault();
+
+        const indent = value.slice(lineStart, lineEnd).match(/^[ \t]*/)[0];
+        insertTextAt(start, this.selectionEnd, "\n" + indent);
+
+        return;
+    }
+
+    if (e.key !== "Tab") {
+        return;
+    }
+
+    e.preventDefault();
+
+    if (start === end && !e.shiftKey) {
+        insertTextAt(start, start, "    ");
+        return;
     }
 
     const original = value.slice(lineStart, lineEnd);
@@ -123,10 +136,10 @@ editorTextarea.addEventListener("keydown", function (e) {
 
     insertTextAt(lineStart, lineEnd, updated);
 
-    const selectionStart = lineStart + mapPosition(start - lineStart);
-    const selectionEnd = lineStart + mapPosition(end - lineStart);
-
-    editorTextarea.setSelectionRange(selectionStart, selectionEnd);
+    editorTextarea.setSelectionRange(
+        lineStart + mapPosition(start - lineStart),
+        lineStart + mapPosition(end - lineStart),
+    );
 });
 
 function updateLineNumbers() {
